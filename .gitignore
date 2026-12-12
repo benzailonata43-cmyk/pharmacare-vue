@@ -43,3 +43,9 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+#SQLite database
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

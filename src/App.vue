@@ -1,9 +1,44 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import ProductCard from './components/ProductCard.vue'
 import CartItem from './components/CartItem.vue'
 import CheckoutForm from './components/CheckoutForm.vue'
-import { products } from './data/products.js'
+const products = ref([])
+const isLoading = ref(true)
+const apiError = ref('')
+
+async function loadProducts() {
+isLoading.value = true
+apiError.value = ''
+
+try {
+const response = await fetch(
+'http://localhost:8000/products.php'
+)
+
+if (!response.ok) {
+  throw new Error('HTTP error: ${response.status}')
+}
+
+const data = await response.json()
+
+if (!Array.isArray(data)) {
+  throw new Error('Некоректний формат даних')
+}
+
+products.value = data
+cart.value = loadCart()
+
+console.log('Товари отримано з API:', products.value)
+} catch (error) {
+apiError.value = 'Не вдалося завантажити товари'
+console.error('Помилка API:', error)
+} finally {
+isLoading.value = false
+}
+}
+
+onMounted(loadProducts)
 const imageBase = import.meta.env.PROD
   ? '/pharmacare-vue'
   : ''
@@ -33,10 +68,10 @@ function loadCart() {
         Number.isInteger(item.id) &&
         Number.isInteger(item.quantity) &&
         item.quantity > 0 &&
-        products.some(product => product.id === item.id)
+        products.value.some(product => product.id === item.id)
       )
       .map(item => {
-        const product = products.find(p => p.id === item.id)
+        const product = products.value.find(p => p.id === item.id)
         return { ...product, quantity: item.quantity }
       })
   } catch (error) {
@@ -45,19 +80,19 @@ function loadCart() {
   }
 }
 
-const cart = ref(loadCart())
+const cart = ref([])
 
 // Категорії
 const categories = computed(() => [
   'Усі',
-  ...new Set(products.map(product => product.category))
+  ...new Set(products.value.map(product => product.category))
 ])
 
 // Реактивний пошук, фільтрація, сортування
 const filteredProducts = computed(() => {
   const query = search.value.trim().toLocaleLowerCase('uk-UA')
 
-  const result = products.filter(product => {
+  const result = products.value.filter(product => {
     const matchesSearch = product.name
       .toLocaleLowerCase('uk-UA')
       .includes(query)
@@ -175,6 +210,7 @@ watch(
 <template>
   <div class="site">
     <div class="top-bar">
+      
       <div class="container top-content">
         <span>💚 Турбота про здоров'я щодня</span>
         <span>Навчальний інтернет-каталог</span>
@@ -280,6 +316,13 @@ watch(
           </div>
 
           
+<p v-if="isLoading" role="status">
+  Завантаження товарів з бази даних...
+</p>
+
+<p v-if="apiError" role="alert" style="color: red;">
+  {{ apiError }}
+</p>
 <div class="catalog-controls">
   <div class="control-field">
     <label for="product-search">Пошук товарів</label>
@@ -327,7 +370,11 @@ watch(
   />
 </div>
 
-<div v-else class="catalog-placeholder">
+<div 
+  <div
+  v-else-if="!isLoading && !apiError"
+  class="catalog-placeholder"
+>
   <span>🔎</span>
   <h3>Нічого не знайдено</h3>
   <p>Спробуйте змінити пошуковий запит або категорію.</p>
