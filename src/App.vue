@@ -53,6 +53,8 @@ const isCartOpen = ref(false)
 const isCheckoutOpen = ref(false)
 const isOrderSuccess = ref(false)
 const orderNumber = ref('')
+const isSubmitting = ref(false)
+const orderError = ref('')
 
 // Завантаження кошика з localStorage
 function loadCart() {
@@ -169,25 +171,67 @@ function openCheckout() {
   isCheckoutOpen.value = true
 }
 
-function submitOrder(order) {
-  if (cart.value.length === 0) return
+async function submitOrder(order) {
+if (cart.value.length === 0 || isSubmitting.value) return
 
-  // Демонстраційне замовлення без надсилання даних
-  orderNumber.value = `PC-${Date.now().toString().slice(-8)}`
+isSubmitting.value = true
+orderError.value = ''
 
-  console.log('Демо-замовлення:', {
-    number: orderNumber.value,
-    delivery: order.delivery,
-    items: cart.value.map(item => ({
-      id: item.id,
-      quantity: item.quantity
-    })),
-    total: cartTotal.value
-  })
+try {
+const response = await fetch(
+'http://localhost:8000/orders.php',
+{
+method: 'POST',
 
-  cart.value = []
-  isCheckoutOpen.value = false
-  isOrderSuccess.value = true
+    headers: {
+      'Content-Type': 'application/json'
+    },
+
+    body: JSON.stringify({
+      customer_name:
+        order.firstName + ' ' + order.lastName,
+
+      phone: order.phone,
+
+      delivery: order.delivery,
+
+      address: order.delivery === 'nova-poshta'
+        ? order.city + ', ' + order.branch
+        : '',
+
+      comment: order.comment,
+
+      items: cart.value.map(item => ({
+        id: Number(item.id),
+        quantity: item.quantity
+      }))
+    })
+  }
+)
+
+const data = await response.json()
+
+if (!response.ok || !data.success) {
+  throw new Error(
+    data.error || 'Не вдалося оформити замовлення'
+  )
+}
+
+orderNumber.value = data.order_number
+
+console.log('Замовлення збережено:', data)
+
+cart.value = []
+isCheckoutOpen.value = false
+isOrderSuccess.value = true
+} catch (error) {
+orderError.value =
+error.message || 'Помилка підключення до сервера'
+
+console.error('Помилка замовлення:', error)
+} finally {
+isSubmitting.value = false
+}
 }
 
 // Збереження після кожної зміни
@@ -473,15 +517,17 @@ watch(
     aria-modal="true"
     aria-label="Оформлення замовлення"
   >
-    <CheckoutForm
-      :total="cartTotal"
-      :count="cartCount"
-      @back="
-        isCheckoutOpen = false;
-        isCartOpen = true
-      "
-      @submit-order="submitOrder"
-    />
+  <CheckoutForm
+    :total="cartTotal"
+    :count="cartCount"
+    :is-submitting="isSubmitting"
+    :error="orderError"
+    @back="
+      isCheckoutOpen = false;
+      isCartOpen = true
+    "
+    @submit-order="submitOrder"
+  />
   </section>
 </div>
 
@@ -503,7 +549,7 @@ watch(
 
       <p>
         Дякуємо за вибір PharmaCare.
-        Ваше демонстраційне замовлення створено.
+        Ваше замовлення успішно збережено в базі даних.
       </p>
 
       <div class="order-number">
@@ -512,8 +558,9 @@ watch(
       </div>
 
       <p class="success-disclaimer">
-        Це навчальний сайт. Замовлення не передано
-        до аптеки, доставка не здійснюватиметься.
+        Це навчальний сайт. Замовлення збережено
+        в базі даних, але фактична доставка
+        товарів не здійснюватиметься.
       </p>
 
       <button

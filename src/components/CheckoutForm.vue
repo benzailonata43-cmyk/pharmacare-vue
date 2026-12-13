@@ -7,9 +7,20 @@ const props = defineProps({
     type: Number,
     required: true
   },
+
   count: {
     type: Number,
     required: true
+  },
+
+  isSubmitting: {
+    type: Boolean,
+    default: false
+  },
+
+  error: {
+    type: String,
+    default: ''
   }
 })
 
@@ -184,12 +195,25 @@ function submitOrder() {
         <p>Вартість доставки не включена.</p>
       </div>
 
-      <button type="submit" class="submit-order">
-        Підтвердити замовлення
+      <p v-if="error" class="order-error" role="alert">
+        {{ error }}
+      </p>
+
+      <button
+        type="submit"
+        class="submit-order"
+        :disabled="isSubmitting"
+      >
+        {{
+          isSubmitting
+            ? 'Збереження замовлення...'
+            : 'Підтвердити замовлення'
+        }}
       </button>
 
       <p class="demo-note">
-        Навчальний проєкт. Реальне замовлення не створюється.
+        Навчальний проєкт. Дані замовлення зберігаються
+        в локальній базі даних. Доставка не здійснюється
       </p>
     </form>
   </div>
@@ -353,5 +377,21 @@ function submitOrder() {
   .delivery-options {
     grid-template-columns: 1fr;
   }
+}
+.submit-order:disabled,
+.back-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.order-error {
+  padding: 14px;
+  margin-top: 18px;
+  border: 1px solid #f0b8b8;
+  border-radius: 10px;
+  background: #fff1f1;
+  color: #b42318;
+  font-size: 14px;
+  line-height: 1.5;
 }
 </style>

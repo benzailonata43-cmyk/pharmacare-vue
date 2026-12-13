@@ -24,6 +24,7 @@ $pdo->exec("
         phone TEXT NOT NULL,
         delivery TEXT NOT NULL,
         address TEXT,
+        comment TEXT,
         total REAL NOT NULL CHECK(total >= 0),
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
